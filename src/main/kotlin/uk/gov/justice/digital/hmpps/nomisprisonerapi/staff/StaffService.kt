@@ -32,10 +32,10 @@ class StaffService(
     ?.toStaffDetails(dpsRolesOnly)
     ?: throw NotFoundException("Staff with username=$username does not exist")
 
-  fun findStaffIdRanges(pageSize: Int, active: Boolean): List<IdRange> = staffRepository.findEveryPageSizeStaffId(pageSize, active)
+  fun findStaffIdRanges(pageSize: Int, active: Boolean): List<IdRange> = staffRepository.findEveryPageSizeStaffId(pageSize, if (active) 1 else 0)
     .toIdRanges()
 
-  fun findStaffIdsInRange(fromStaffId: Long, toStaffId: Long, active: Boolean): List<Long> = staffRepository.findStaffIdsBetweenIds(fromStaffId, toStaffId, active)
+  fun findStaffIdsInRange(fromStaffId: Long, toStaffId: Long, active: Boolean): List<Long> = staffRepository.findStaffIdsBetweenIds(fromStaffId, toStaffId, if (active) 1 else 0)
 
   fun getStaffIdsFromId(
     staffId: Long,

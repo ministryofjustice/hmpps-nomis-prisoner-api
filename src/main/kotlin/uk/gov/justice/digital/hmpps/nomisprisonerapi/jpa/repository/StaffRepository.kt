@@ -19,14 +19,14 @@ interface StaffRepository : JpaRepository<Staff, Long> {
             select STAFF_ID
             from STAFF_MEMBERS
             where 
-              (:active = false or status = 'ACTIVE')
+              (:active = 0 or status = 'ACTIVE')
             order by STAFF_ID
           )
         ) where mod(seqnum, :pageSize) = 0
     """,
     nativeQuery = true,
   )
-  fun findEveryPageSizeStaffId(pageSize: Int, active: Boolean): List<Long>
+  fun findEveryPageSizeStaffId(pageSize: Int, active: Int): List<Long>
 
   @Query(
     """
@@ -34,11 +34,11 @@ interface StaffRepository : JpaRepository<Staff, Long> {
      from STAFF_MEMBERS
     where 
         STAFF_ID > :fromStaffId and STAFF_ID <= :toStaffId and 
-        (:active = false or status = 'ACTIVE')
+        (:active = 0 or status = 'ACTIVE')
   """,
     nativeQuery = true,
   )
-  fun findStaffIdsBetweenIds(fromStaffId: Long, toStaffId: Long, active: Boolean): List<Long>
+  fun findStaffIdsBetweenIds(fromStaffId: Long, toStaffId: Long, active: Int): List<Long>
 
   @Query(
     """
