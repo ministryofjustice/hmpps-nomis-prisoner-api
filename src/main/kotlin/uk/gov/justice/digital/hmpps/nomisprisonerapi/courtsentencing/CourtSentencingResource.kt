@@ -2725,7 +2725,7 @@ class CourtSentencingResource(private val courtSentencingService: CourtSentencin
   @ResponseStatus(HttpStatus.OK)
   @Operation(
     summary = "Removes reorder sentence records that have no associated sentence",
-    description = "Required role NOMIS_PRISONER_API__SYNCHRONISATION__RW. Deletes any OFFENDER_REORDER_SENTENCES records across all of the prisoner's bookings that do not have a matching OFFENDER_SENTENCES record. These orphaned records can block deletion of court orders.",
+    description = "Required role NOMIS_PRISONER_API__SYNCHRONISATION__RW. Deletes any OFFENDER_REORDER_SENTENCES records across all of the prisoner's bookings that do not have a matching OFFENDER_SENTENCES record (same booking, sentence sequence and case). These orphaned records can block deletion of court orders.",
     responses = [
       ApiResponse(
         responseCode = "200",

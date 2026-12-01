@@ -57,6 +57,10 @@ class OffenderReorderSentence(
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "ORDER_ID")
   var courtOrder: CourtOrder? = null,
+
+  // a sentence sequence can be reused on a different case after the original case is deleted
+  @Column(name = "CASE_ID")
+  val caseId: Long? = null,
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true

@@ -15,6 +15,7 @@ interface OffenderReorderSentenceRepository : JpaRepository<OffenderReorderSente
     and not exists (
       select 1 from OffenderSentence s
       where s.id.offenderBooking.bookingId = r.id.offenderBookId and s.id.sequence = r.id.sentenceSeq
+      and (s.courtCase.id = r.caseId or (s.courtCase is null and r.caseId is null))
     )
     """,
   )

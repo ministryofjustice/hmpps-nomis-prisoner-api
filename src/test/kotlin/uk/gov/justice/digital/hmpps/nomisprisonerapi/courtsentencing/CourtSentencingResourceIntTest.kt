@@ -4555,6 +4555,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     private lateinit var orphanReorderSentenceId: OffenderReorderSentenceId
     private lateinit var otherPrisoner: Offender
     private lateinit var otherPrisonerOrphanReorderSentenceId: OffenderReorderSentenceId
+    private lateinit var reusedSequenceReorderSentenceId: OffenderReorderSentenceId
 
     @BeforeEach
     internal fun createPrisonerAndSentences() {
@@ -4564,13 +4565,19 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
         }
         prisonerAtMoorland = offender(nomsId = offenderNo) {
           booking(agencyLocationId = "MDI") {
-            courtCase(reportingStaff = staff) {
+            val originalCase = courtCase(reportingStaff = staff) {
               courtEvent {
                 courtOrder = courtOrder { }
               }
               sentence = sentence(courtOrder = courtOrder, statusUpdateStaff = staff) {
                 reorderSentenceId = reorderSentence()
                 orphanReorderSentenceId = reorderSentence(sentenceSequence = 999)
+              }
+            }
+            courtCase(reportingStaff = staff, caseSequence = 2) {
+              // reorder record left from a sentence on another case that has the same sentence sequence
+              sentence(statusUpdateStaff = staff) {
+                reusedSequenceReorderSentenceId = reorderSentence(caseId = originalCase.id)
               }
             }
           }
@@ -4591,6 +4598,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     internal fun deletePrisoner() {
       offenderReorderSentenceRepository.deleteById(orphanReorderSentenceId)
       offenderReorderSentenceRepository.deleteById(otherPrisonerOrphanReorderSentenceId)
+      offenderReorderSentenceRepository.deleteById(reusedSequenceReorderSentenceId)
       repository.delete(prisonerAtMoorland)
       repository.delete(otherPrisoner)
       repository.delete(staff)
@@ -4637,11 +4645,14 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
         .exchange()
         .expectStatus().isOk
         .expectBody()
-        .jsonPath("deletedReorderSentences.length()").isEqualTo(1)
-        .jsonPath("deletedReorderSentences[0].bookingId").isEqualTo(orphanReorderSentenceId.offenderBookId)
-        .jsonPath("deletedReorderSentences[0].sentenceSequence").isEqualTo(999)
+        .jsonPath("deletedReorderSentences.length()").isEqualTo(2)
+        .jsonPath("deletedReorderSentences[*].bookingId").value<List<Int>> { assertThat(it).containsOnly(orphanReorderSentenceId.offenderBookId.toInt()) }
+        .jsonPath("deletedReorderSentences[*].sentenceSequence").value<List<Int>> {
+          assertThat(it).containsExactlyInAnyOrder(999, reusedSequenceReorderSentenceId.sentenceSeq.toInt())
+        }
 
       assertThat(offenderReorderSentenceRepository.existsById(orphanReorderSentenceId)).isFalse
+      assertThat(offenderReorderSentenceRepository.existsById(reusedSequenceReorderSentenceId)).isFalse
       assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isTrue
       assertThat(offenderReorderSentenceRepository.existsById(otherPrisonerOrphanReorderSentenceId)).isTrue
     }
@@ -4672,11 +4683,24 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
 
       verify(telemetryClient).trackEvent(
         eq("reorder-sentence-deleted-repair"),
-        check {
-          assertThat(it).containsEntry("offenderNo", offenderNo)
-          assertThat(it).containsEntry("bookingId", orphanReorderSentenceId.offenderBookId.toString())
-          assertThat(it).containsEntry("sentenceSequence", "999")
-        },
+        eq(
+          mapOf(
+            "offenderNo" to offenderNo,
+            "bookingId" to orphanReorderSentenceId.offenderBookId.toString(),
+            "sentenceSequence" to "999",
+          ),
+        ),
+        isNull(),
+      )
+      verify(telemetryClient).trackEvent(
+        eq("reorder-sentence-deleted-repair"),
+        eq(
+          mapOf(
+            "offenderNo" to offenderNo,
+            "bookingId" to reusedSequenceReorderSentenceId.offenderBookId.toString(),
+            "sentenceSequence" to reusedSequenceReorderSentenceId.sentenceSeq.toString(),
+          ),
+        ),
         isNull(),
       )
     }

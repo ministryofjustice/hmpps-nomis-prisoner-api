@@ -83,8 +83,8 @@ interface OffenderSentenceDsl {
   @OffenderSentenceLicenceDslMarker
   fun licence(): OffenderSentence
 
-  // inserts a legacy OFFENDER_REORDER_SENTENCES row copied from this sentence; override sentenceSequence to create one with no associated sentence
-  fun reorderSentence(sentenceSequence: Long? = null): OffenderReorderSentenceId
+  // inserts a legacy OFFENDER_REORDER_SENTENCES row copied from this sentence; override sentenceSequence or caseId to create one with no associated sentence
+  fun reorderSentence(sentenceSequence: Long? = null, caseId: Long? = null): OffenderReorderSentenceId
 }
 
 @Component
@@ -116,7 +116,7 @@ class OffenderSentenceBuilderRepository(
     )
   }
 
-  fun insertReorderSentence(sentence: OffenderSentence, sentenceSequence: Long): OffenderReorderSentenceId {
+  fun insertReorderSentence(sentence: OffenderSentence, sentenceSequence: Long, caseId: Long?): OffenderReorderSentenceId {
     jdbcTemplate.update(
       """
       INSERT INTO OFFENDER_REORDER_SENTENCES
@@ -127,7 +127,7 @@ class OffenderSentenceBuilderRepository(
         "offenderBookId" to sentence.id.offenderBooking.bookingId,
         "sentenceSequence" to sentenceSequence,
         "orderId" to sentence.courtOrder?.id,
-        "caseId" to sentence.courtCase?.id,
+        "caseId" to caseId,
         "calcType" to sentence.calculationType.id.calculationType,
         "category" to sentence.calculationType.id.category,
         "status" to sentence.status,
@@ -391,9 +391,10 @@ class OffenderSentenceBuilder(
       }
   }
 
-  override fun reorderSentence(sentenceSequence: Long?): OffenderReorderSentenceId = repository.insertReorderSentence(
+  override fun reorderSentence(sentenceSequence: Long?, caseId: Long?): OffenderReorderSentenceId = repository.insertReorderSentence(
     sentence = offenderSentence,
     sentenceSequence = sentenceSequence ?: offenderSentence.id.sequence,
+    caseId = caseId ?: offenderSentence.courtCase?.id,
   )
 
   override fun audit(
