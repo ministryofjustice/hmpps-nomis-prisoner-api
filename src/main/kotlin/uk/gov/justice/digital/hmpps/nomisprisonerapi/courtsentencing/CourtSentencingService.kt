@@ -68,6 +68,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenceResul
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderBookingRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderChargeRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderFixedTermRecallRepository
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderReorderSentenceRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderSentenceRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderSentenceTermRepository
@@ -113,6 +114,7 @@ class CourtSentencingService(
   private val linkCaseTxnRepository: LinkCaseTxnRepository,
   private val auditRepository: AuditRepository,
   private val imprisonmentStatusService: ImprisonmentStatusService,
+  private val offenderReorderSentenceRepository: OffenderReorderSentenceRepository,
   @Value("\${spring.datasource.username}") val datasourceUsername: String,
 ) {
   private companion object {
@@ -970,6 +972,26 @@ class CourtSentencingService(
     imprisonmentStatusService.recalculateImprisonmentStatusAndMainOffence(
       bookingId = latestBooking.bookingId,
       reason = UPDATE_RESULT,
+    )
+  }
+
+  fun repairReorderSentencesWithoutSentence(offenderNo: String): RepairReorderSentencesResponse {
+    checkOffenderExists(offenderNo)
+    val orphanIds = offenderReorderSentenceRepository.findIdsWithoutSentenceByOffenderNo(offenderNo)
+    orphanIds.forEach {
+      offenderReorderSentenceRepository.deleteById(it)
+      telemetryClient.trackEvent(
+        "reorder-sentence-deleted-repair",
+        mapOf(
+          "offenderNo" to offenderNo,
+          "bookingId" to it.offenderBookId.toString(),
+          "sentenceSequence" to it.sentenceSeq.toString(),
+        ),
+        null,
+      )
+    }
+    return RepairReorderSentencesResponse(
+      deletedReorderSentences = orphanIds.map { ReorderSentenceId(bookingId = it.offenderBookId, sentenceSequence = it.sentenceSeq) },
     )
   }
 

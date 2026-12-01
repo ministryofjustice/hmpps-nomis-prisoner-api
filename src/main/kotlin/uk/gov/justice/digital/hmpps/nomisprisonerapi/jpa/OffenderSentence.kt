@@ -245,6 +245,9 @@ class OffenderSentence(
   @OneToMany(mappedBy = "sentence", cascade = [CascadeType.ALL], orphanRemoval = true)
   var offenderIndScheduleSentences: MutableList<OffenderIndScheduleSentence> = mutableListOf(),
 
+  @OneToMany(mappedBy = "sentence", cascade = [CascadeType.ALL], orphanRemoval = true)
+  var offenderReorderSentences: MutableList<OffenderReorderSentence> = mutableListOf(),
+
   @ManyToMany(fetch = LAZY, cascade = [])
   @JoinTable(
     name = "OFFENDER_LICENCE_SENTENCES",

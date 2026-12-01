@@ -2719,7 +2719,70 @@ class CourtSentencingResource(private val courtSentencingService: CourtSentencin
     @PathVariable
     offenderNo: String,
   ) = courtSentencingService.repairNullOffenderChargeOutcomes(offenderNo)
+
+  @PreAuthorize("hasRole('ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW')")
+  @PostMapping("/prisoners/{offenderNo}/sentencing/reorder-sentences/repair")
+  @ResponseStatus(HttpStatus.OK)
+  @Operation(
+    summary = "Removes reorder sentence records that have no associated sentence",
+    description = "Required role NOMIS_PRISONER_API__SYNCHRONISATION__RW. Deletes any OFFENDER_REORDER_SENTENCES records across all of the prisoner's bookings that do not have a matching OFFENDER_SENTENCES record (same booking, sentence sequence and case). These orphaned records can block deletion of court orders.",
+    responses = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Any orphaned reorder sentence records removed",
+      ),
+      ApiResponse(
+        responseCode = "401",
+        description = "Unauthorized to access this endpoint",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "403",
+        description = "Forbidden to access this endpoint when role NOMIS_PRISONER_API__SYNCHRONISATION__RW not present",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "404",
+        description = "Offender does not exist",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+    ],
+  )
+  fun repairReorderSentencesWithoutSentence(
+    @Schema(description = "Offender No", example = "AK1234B", required = true)
+    @PathVariable
+    offenderNo: String,
+  ): RepairReorderSentencesResponse = courtSentencingService.repairReorderSentencesWithoutSentence(offenderNo)
 }
+
+@Schema(description = "Result of removing reorder sentence records with no associated sentence")
+data class RepairReorderSentencesResponse(
+  @Schema(description = "The reorder sentence records that were deleted")
+  val deletedReorderSentences: List<ReorderSentenceId>,
+)
+
+@Schema(description = "Reorder sentence identifier")
+data class ReorderSentenceId(
+  @Schema(description = "Booking id", example = "12345")
+  val bookingId: Long,
+  @Schema(description = "Sentence sequence", example = "2")
+  val sentenceSequence: Long,
+)
 
 @Schema(description = "Court Case")
 @JsonInclude(JsonInclude.Include.NON_NULL)

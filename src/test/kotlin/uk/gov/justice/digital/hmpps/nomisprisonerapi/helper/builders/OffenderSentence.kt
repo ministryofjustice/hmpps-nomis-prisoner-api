@@ -7,6 +7,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.CourtCase
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.CourtOrder
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderBooking
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderCharge
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderReorderSentenceId
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentence
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentenceAdjustment
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentenceCharge
@@ -81,6 +82,9 @@ interface OffenderSentenceDsl {
 
   @OffenderSentenceLicenceDslMarker
   fun licence(): OffenderSentence
+
+  // inserts a legacy OFFENDER_REORDER_SENTENCES row copied from this sentence; override sentenceSequence or caseId to create one with no associated sentence
+  fun reorderSentence(sentenceSequence: Long? = null, caseId: Long? = null): OffenderReorderSentenceId
 }
 
 @Component
@@ -110,6 +114,27 @@ class OffenderSentenceBuilderRepository(
         "caseId" to sentence.courtCase!!.id,
       ),
     )
+  }
+
+  fun insertReorderSentence(sentence: OffenderSentence, sentenceSequence: Long, caseId: Long?): OffenderReorderSentenceId {
+    jdbcTemplate.update(
+      """
+      INSERT INTO OFFENDER_REORDER_SENTENCES
+      (OFFENDER_BOOK_ID, SENTENCE_SEQ, ORDER_ID, CASE_ID, SENTENCE_CALC_TYPE, SENTENCE_CATEGORY, SENTENCE_STATUS, START_DATE) VALUES
+      (:offenderBookId, :sentenceSequence, :orderId, :caseId, :calcType, :category, :status, :startDate)
+      """,
+      mapOf(
+        "offenderBookId" to sentence.id.offenderBooking.bookingId,
+        "sentenceSequence" to sentenceSequence,
+        "orderId" to sentence.courtOrder?.id,
+        "caseId" to caseId,
+        "calcType" to sentence.calculationType.id.calculationType,
+        "category" to sentence.calculationType.id.category,
+        "status" to sentence.status,
+        "startDate" to sentence.startDate,
+      ),
+    )
+    return OffenderReorderSentenceId(offenderBookId = sentence.id.offenderBooking.bookingId, sentenceSeq = sentenceSequence)
   }
 
   fun updateAudit(
@@ -365,6 +390,12 @@ class OffenderSentenceBuilder(
         builder.link(offenderSentence, it)
       }
   }
+
+  override fun reorderSentence(sentenceSequence: Long?, caseId: Long?): OffenderReorderSentenceId = repository.insertReorderSentence(
+    sentence = offenderSentence,
+    sentenceSequence = sentenceSequence ?: offenderSentence.id.sequence,
+    caseId = caseId ?: offenderSentence.courtCase?.id,
+  )
 
   override fun audit(
     createDatetime: LocalDateTime,
