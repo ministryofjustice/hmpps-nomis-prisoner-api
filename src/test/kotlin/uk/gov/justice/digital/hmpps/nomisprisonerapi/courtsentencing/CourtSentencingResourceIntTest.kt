@@ -42,6 +42,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderBooking
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderCaseNote
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderCharge
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderKeyDateAdjustment
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderReorderSentenceId
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentence
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentenceAdjustment
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentenceTerm
@@ -54,6 +55,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderBook
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderCaseNoteRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderFixedTermRecallRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderKeyDateAdjustmentRepository
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderReorderSentenceRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderSentenceAdjustmentRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderSentenceRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderSentenceStatusRepository
@@ -101,6 +103,9 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
 
   @Autowired
   lateinit var mergeTransactionRepository: MergeTransactionRepository
+
+  @Autowired
+  lateinit var offenderReorderSentenceRepository: OffenderReorderSentenceRepository
 
   private var aLocationInMoorland = 0L
   private lateinit var staff: Staff
@@ -4540,6 +4545,143 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     }
   }
 
+  @DisplayName("POST /prisoners/{offenderNo}/sentencing/reorder-sentences/repair")
+  @Nested
+  inner class RepairReorderSentences {
+    private val offenderNo: String = "A1234AB"
+    private lateinit var sentence: OffenderSentence
+    private lateinit var courtOrder: CourtOrder
+    private lateinit var reorderSentenceId: OffenderReorderSentenceId
+    private lateinit var orphanReorderSentenceId: OffenderReorderSentenceId
+    private lateinit var otherPrisoner: Offender
+    private lateinit var otherPrisonerOrphanReorderSentenceId: OffenderReorderSentenceId
+
+    @BeforeEach
+    internal fun createPrisonerAndSentences() {
+      nomisDataBuilder.build {
+        staff = staff {
+          account {}
+        }
+        prisonerAtMoorland = offender(nomsId = offenderNo) {
+          booking(agencyLocationId = "MDI") {
+            courtCase(reportingStaff = staff) {
+              courtEvent {
+                courtOrder = courtOrder { }
+              }
+              sentence = sentence(courtOrder = courtOrder, statusUpdateStaff = staff) {
+                reorderSentenceId = reorderSentence()
+                orphanReorderSentenceId = reorderSentence(sentenceSequence = 999)
+              }
+            }
+          }
+        }
+        otherPrisoner = offender(nomsId = "A9999ZZ") {
+          booking(agencyLocationId = "MDI") {
+            courtCase(reportingStaff = staff) {
+              sentence(statusUpdateStaff = staff) {
+                otherPrisonerOrphanReorderSentenceId = reorderSentence(sentenceSequence = 999)
+              }
+            }
+          }
+        }
+      }
+    }
+
+    @AfterEach
+    internal fun deletePrisoner() {
+      offenderReorderSentenceRepository.deleteById(orphanReorderSentenceId)
+      offenderReorderSentenceRepository.deleteById(otherPrisonerOrphanReorderSentenceId)
+      repository.delete(prisonerAtMoorland)
+      repository.delete(otherPrisoner)
+      repository.delete(staff)
+    }
+
+    @Nested
+    inner class Security {
+      @Test
+      fun `access forbidden when no role`() {
+        webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+          .headers(setAuthorisation(roles = listOf()))
+          .exchange()
+          .expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access forbidden with wrong role`() {
+        webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+          .headers(setAuthorisation(roles = listOf("ROLE_BANANAS")))
+          .exchange()
+          .expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access unauthorised with no auth token`() {
+        webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+          .exchange()
+          .expectStatus().isUnauthorized
+      }
+    }
+
+    @Test
+    fun `404 when offender does not exist`() {
+      webTestClient.post().uri("/prisoners/Z9999ZZ/sentencing/reorder-sentences/repair")
+        .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+        .exchange()
+        .expectStatus().isNotFound
+    }
+
+    @Test
+    fun `will delete reorder sentences without a sentence for the prisoner only`() {
+      webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+        .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+        .exchange()
+        .expectStatus().isOk
+        .expectBody()
+        .jsonPath("deletedReorderSentences.length()").isEqualTo(1)
+        .jsonPath("deletedReorderSentences[0].bookingId").isEqualTo(orphanReorderSentenceId.offenderBookId)
+        .jsonPath("deletedReorderSentences[0].sentenceSequence").isEqualTo(999)
+
+      assertThat(offenderReorderSentenceRepository.existsById(orphanReorderSentenceId)).isFalse
+      assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isTrue
+      assertThat(offenderReorderSentenceRepository.existsById(otherPrisonerOrphanReorderSentenceId)).isTrue
+    }
+
+    @Test
+    fun `will allow the court case and order to be deleted once orphaned reorder sentences are removed`() {
+      webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+        .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+        .exchange()
+        .expectStatus().isOk
+
+      webTestClient.delete()
+        .uri("/prisoners/$offenderNo/sentencing/court-cases/${sentence.courtCase!!.id}")
+        .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+        .exchange()
+        .expectStatus().isOk
+
+      assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isFalse
+      assertThat(offenderReorderSentenceRepository.existsById(orphanReorderSentenceId)).isFalse
+    }
+
+    @Test
+    fun `will track telemetry for each deleted reorder sentence`() {
+      webTestClient.post().uri("/prisoners/$offenderNo/sentencing/reorder-sentences/repair")
+        .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+        .exchange()
+        .expectStatus().isOk
+
+      verify(telemetryClient).trackEvent(
+        eq("reorder-sentence-deleted-repair"),
+        check {
+          assertThat(it).containsEntry("offenderNo", offenderNo)
+          assertThat(it).containsEntry("bookingId", orphanReorderSentenceId.offenderBookId.toString())
+          assertThat(it).containsEntry("sentenceSequence", "999")
+        },
+        isNull(),
+      )
+    }
+  }
+
   @DisplayName("POST /prisoners/{offenderNo}/sentencing/imprisonment-status/repair")
   @Nested
   inner class RepairOffenderNullCharge {
@@ -7461,6 +7603,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     private lateinit var order: CourtOrder
     private var latestBookingId: Long = 0
     private lateinit var offenderCharge1: OffenderCharge
+    private lateinit var reorderSentenceId: OffenderReorderSentenceId
 
     @BeforeEach
     internal fun createPrisonerAndCourtCase() {
@@ -7502,6 +7645,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
                 term {}
                 term(days = 35)
                 offenderSentenceStatus(statusUpdateStaff = staff) {}
+                reorderSentenceId = reorderSentence()
               }
               offenderCaseStatus(statusUpdateStaff = staff)
             }
@@ -7581,6 +7725,8 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
+
+        assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isFalse
 
         nomisDataBuilder.runInTransaction {
           val imprisonmentStatuses = offenderBookingRepository.findByIdOrNull(latestBookingId)!!
@@ -9468,6 +9614,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     private lateinit var offenderBooking: OffenderBooking
     private var licenceSeq: Long = 0
     private var sentenceStatusId: Long = 0
+    private lateinit var reorderSentenceId: OffenderReorderSentenceId
     private lateinit var offenderCharge2: OffenderCharge
     private val aLaterDateString = "2023-01-05"
 
@@ -9494,6 +9641,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
                   term(days = 35)
                   licenceSeq = licence().id.sequence
                   sentenceStatusId = offenderSentenceStatus(statusUpdateStaff = staff) {}.id
+                  reorderSentenceId = reorderSentence()
                 }
               }
               caseNote = caseNote(
@@ -9568,6 +9716,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
         assertThat(offenderSentenceRepository.existsById(uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.SentenceId(offenderBooking = offenderBooking, sequence = licenceSeq))).isTrue
         assertThat(offenderSentenceStatusRepository.existsById(sentenceStatusId)).isTrue
         assertThat(offenderSentenceRepository.findByIdOrNull(uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.SentenceId(offenderBooking = offenderBooking, sequence = sentence.id.sequence))?.licenceSentences).hasSize(1)
+        assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isTrue
       }
 
       webTestClient.delete()
@@ -9584,6 +9733,8 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
         assertThat(offenderSentenceRepository.existsById(uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.SentenceId(offenderBooking = offenderBooking, sequence = licenceSeq))).isTrue
         // status has been deleted
         assertThat(offenderSentenceStatusRepository.existsById(sentenceStatusId)).isFalse
+        // reorder sentence has been deleted
+        assertThat(offenderReorderSentenceRepository.existsById(reorderSentenceId)).isFalse
       }
     }
 
