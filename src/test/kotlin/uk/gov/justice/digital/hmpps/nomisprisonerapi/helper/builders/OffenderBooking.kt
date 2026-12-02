@@ -47,6 +47,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderProfile
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderProfileDetail
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderProgramProfile
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderPropertyContainer
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderReleaseDetails
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderReleaseMovementOut
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderRestrictions
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderSentence
@@ -340,6 +341,18 @@ interface BookingDsl {
     staff: Staff,
     dsl: OffenderFixedTermRecallDsl.() -> Unit = { },
   ): OffenderFixedTermRecall
+
+  fun releaseDetails(
+    releaseDate: LocalDate? = LocalDate.now().plusDays(7),
+    comment: String? = null,
+    movementReasonCode: String? = "CR",
+    eventStatus: String = "SCH",
+    approvedReleaseDate: LocalDate? = null,
+    autoReleaseDate: LocalDate? = null,
+    dtoApprovedDate: LocalDate? = null,
+    dtoMidTermDate: LocalDate? = null,
+    verified: Boolean = false,
+  ): OffenderReleaseDetails
 
   fun alert(
     sequence: Long? = null,
@@ -730,6 +743,7 @@ class BookingBuilderFactory(
   private val offenderTransferScheduleOutBuilderFactory: OffenderTransferScheduleOutBuilderFactory,
   private val bedAssignmentHistoryBuilderFactory: BedAssignmentHistoryBuilderFactory,
   private val offenderImprisonmentStatusBuilderFactory: OffenderImprisonmentStatusBuilderFactory,
+  private val offenderReleaseDetailsBuilderFactory: OffenderReleaseDetailsBuilderFactory,
 ) {
   fun builder() = BookingBuilder(
     repository,
@@ -766,6 +780,7 @@ class BookingBuilderFactory(
     offenderTransferScheduleOutBuilderFactory,
     bedAssignmentHistoryBuilderFactory,
     offenderImprisonmentStatusBuilderFactory,
+    offenderReleaseDetailsBuilderFactory,
   )
 }
 
@@ -804,6 +819,7 @@ class BookingBuilder(
   private val offenderTransferScheduleOutBuilderFactory: OffenderTransferScheduleOutBuilderFactory,
   private val bedAssignmentHistoryBuilderFactory: BedAssignmentHistoryBuilderFactory,
   private val offenderImprisonmentStatusBuilderFactory: OffenderImprisonmentStatusBuilderFactory,
+  private val offenderReleaseDetailsBuilderFactory: OffenderReleaseDetailsBuilderFactory,
 ) : BookingDsl {
 
   private lateinit var offenderBooking: OffenderBooking
@@ -1173,6 +1189,31 @@ class BookingBuilder(
           builder.apply(dsl)
         }
     }
+
+  override fun releaseDetails(
+    releaseDate: LocalDate?,
+    comment: String?,
+    movementReasonCode: String?,
+    eventStatus: String,
+    approvedReleaseDate: LocalDate?,
+    autoReleaseDate: LocalDate?,
+    dtoApprovedDate: LocalDate?,
+    dtoMidTermDate: LocalDate?,
+    verified: Boolean,
+  ): OffenderReleaseDetails = offenderReleaseDetailsBuilderFactory.builder()
+    .build(
+      booking = offenderBooking,
+      releaseDate = releaseDate,
+      comment = comment,
+      movementReasonCode = movementReasonCode,
+      eventStatus = eventStatus,
+      approvedReleaseDate = approvedReleaseDate,
+      autoReleaseDate = autoReleaseDate,
+      dtoApprovedDate = dtoApprovedDate,
+      dtoMidTermDate = dtoMidTermDate,
+      verified = verified,
+    )
+    .also { offenderBooking.releaseDetails = it }
 
   override fun alert(
     sequence: Long?,

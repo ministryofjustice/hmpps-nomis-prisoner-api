@@ -108,6 +108,10 @@ data class OffenderBooking(
   @PrimaryKeyJoinColumn
   var fixedTermRecall: OffenderFixedTermRecall? = null,
 
+  @OneToOne(mappedBy = "offenderBooking", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
+  @PrimaryKeyJoinColumn
+  var releaseDetails: OffenderReleaseDetails? = null,
+
   @OneToMany(mappedBy = "offenderBooking", cascade = [CascadeType.ALL], fetch = FetchType.LAZY)
   val visitBalanceAdjustments: List<OffenderVisitBalanceAdjustment> = listOf(),
 
