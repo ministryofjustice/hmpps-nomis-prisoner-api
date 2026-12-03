@@ -88,7 +88,7 @@ class CourtEvent(
 
   // 1 null in production
   @Convert(converter = YesNoConverter::class)
-  val nextEventRequestFlag: Boolean? = false,
+  var nextEventRequestFlag: Boolean? = false,
 
   // No 'Y' in production
   @Convert(converter = YesNoConverter::class)

@@ -3771,6 +3771,26 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
       }
 
       @Test
+      internal fun `next event request flag is copied from source appearance`() {
+        transaction {
+          offenderBookingRepository.findByIdOrNull(previousBookingId).getByCaseInfoNumber("X0002")
+            .courtEvents.find { it.eventDate == LocalDate.parse("2022-01-01") }!!
+            .nextEventRequestFlag = false
+        }
+
+        webTestClient.post()
+          .uri("/prisoners/$offenderNo/sentencing/court-cases/clone/$sentencedCaseId")
+          .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .exchange()
+          .expectStatus().isOk
+
+        transaction {
+          val case = offenderBookingRepository.findByIdOrNull(latestBookingId).getByCaseInfoNumber("X0002")
+          assertThat(case.courtEvents.find { it.eventDate == LocalDate.parse("2022-01-01") }!!.nextEventRequestFlag).isFalse
+        }
+      }
+
+      @Test
       internal fun `Court appearances are returned`() {
         val response: BookingCourtCaseCloneResponse =
           webTestClient.post()
@@ -4524,6 +4544,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
           .jsonPath("courtEvents[0].courtEventCharges[0].resultCode1.code").isEqualTo("1067")
           .jsonPath("courtEvents[0].courtEventCharges[0].offenceDate").isEqualTo("2023-01-01")
           .jsonPath("courtEvents[0].courtEventCharges[0].offenceEndDate").isEqualTo("2023-01-02")
+          .jsonPath("courtEvents[0].nextEventRequestFlag").isEqualTo(true)
           .jsonPath("offenderCharges[0].resultCode1.code").isEqualTo("1012")
           .jsonPath("offenderCharges[0].offenceDate").isEqualTo("2023-02-01")
           .jsonPath("offenderCharges[0].offenceEndDate").isEqualTo("2023-02-02")
@@ -5158,6 +5179,31 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
           .isEqualTo("Bound Over to Leave the Island within 3 days")
           .jsonPath("offenderCharges[1].resultCode1.dispositionCode").isEqualTo("F")
           .jsonPath("offenderCharges[1].chargeStatus.description").isEqualTo("Inactive")
+      }
+
+      @Test
+      fun `can set the next event request flag when adding a court appearance`() {
+        webTestClient.post().uri("/prisoners/$offenderNo/sentencing/court-cases/${courtCase.id}/court-appearances")
+          .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(
+            BodyInserters.fromValue(
+              createCourtAppearanceRequest(
+                courtEventCharges = mutableListOf(
+                  CourtEventChargeRequest(offenderCharge1.id, offenderCharge1.resultCode1?.code),
+                ),
+                nextEventRequestFlag = true,
+              ),
+            ),
+          )
+          .exchange().expectStatus().isCreated
+
+        webTestClient.get().uri("/prisoners/$offenderNo/sentencing/court-cases/${courtCase.id}")
+          .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .exchange()
+          .expectStatus().isOk
+          .expectBody()
+          .jsonPath("courtEvents[1].nextEventRequestFlag").isEqualTo(true)
       }
 
       @Test
@@ -6745,6 +6791,31 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
             assertThat(latestStatus).isTrue
           }
         }
+      }
+
+      @Test
+      fun `can update the next event request flag on a court appearance`() {
+        fun updateWithFlag(flag: Boolean?) = webTestClient.put()
+          .uri("/prisoners/$offenderNo/sentencing/court-cases/${courtCase.id}/court-appearances/${courtEvent.id}")
+          .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(BodyInserters.fromValue(createCourtAppearanceRequest(nextEventRequestFlag = flag)))
+          .exchange()
+          .expectStatus().isOk
+
+        fun flag() = nomisDataBuilder.runInTransaction {
+          courtEventRepository.findByIdOrNull(courtEvent.id)!!.nextEventRequestFlag
+        }
+
+        updateWithFlag(false)
+        assertThat(flag()).isFalse
+
+        updateWithFlag(true)
+        assertThat(flag()).isTrue
+
+        // not supplied - left unchanged
+        updateWithFlag(null)
+        assertThat(flag()).isTrue
       }
 
       @Test
@@ -10539,6 +10610,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
         nextEventDateTime = LocalDateTime.of(2023, 2, 20, 9, 0),
         nextCourtId = "COURT1",
         comment = "a comment",
+        nextEventRequestFlag = true,
         courtEventCharges = listOf(
           CourtEventChargeRepairRequest(
             id = "dps1",
@@ -10595,6 +10667,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     nextCourtId: String = "COURT1",
     courtEventCharges: MutableList<CourtEventChargeRequest> = mutableListOf(),
     comment: String? = "a comment",
+    nextEventRequestFlag: Boolean? = null,
   ) = CourtAppearanceRequest(
     eventDateTime = eventDateTime,
     courtId = courtId,
@@ -10604,6 +10677,7 @@ class CourtSentencingResourceIntTest : IntegrationTestBase() {
     nextCourtId = nextCourtId,
     courtEventChargesWithOutcomes = courtEventCharges,
     comment = comment,
+    nextEventRequestFlag = nextEventRequestFlag,
   )
 
   private fun createBreachAppearanceRequest() = CreateBreachAppearanceRequest(
