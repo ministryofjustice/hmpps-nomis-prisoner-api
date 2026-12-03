@@ -59,6 +59,7 @@ class OffenderIdentifierBuilder(
     identifier = identifier,
     issuedAuthority = issuedAuthority,
     issuedDate = issuedDate,
+    rootOffenderId = offender.rootOffenderId!!,
     verified = verified,
   )
     .let { repository.save(it) }

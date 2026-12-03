@@ -51,6 +51,9 @@ class OffenderIdentifier(
   @Column(name = "ISSUED_DATE")
   val issuedDate: LocalDate?,
 
+  @Column(name = "ROOT_OFFENDER_ID", nullable = false)
+  val rootOffenderId: Long,
+
   @Column(name = "VERIFIED_FLAG")
   @Convert(converter = YesNoConverter::class)
   var verified: Boolean? = false,

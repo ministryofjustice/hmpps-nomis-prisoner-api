@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.access.prepost.PreAuthorize
@@ -219,6 +222,76 @@ class CorePersonResource(private val corePersonService: CorePersonService) {
     @Schema(description = "The offender id", example = "1234567")
     @PathVariable offenderId: Long,
   ): List<Identifier> = corePersonService.getIdentifiers(offenderId)
+
+  @PostMapping("/{prisonNumber}/identifiers")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(
+    summary = "Creates one or more offender identifiers",
+    description = "Creates identifiers against the working name (offender record linked to the latest booking) in a single transaction. Sequences are returned in the same order as the request. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+    responses = [
+      ApiResponse(
+        responseCode = "201",
+        description = "Identifiers created",
+      ),
+      ApiResponse(
+        responseCode = "400",
+        description = "Invalid request, e.g. no identifiers, an identifier type that does not exist or the same identifier repeated in the request",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "409",
+        description = "An identifier with the same type and value already exists for the prisoner, on any alias",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "401",
+        description = "Unauthorized to access this endpoint",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "403",
+        description = "Forbidden to access this endpoint. Requires ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+      ApiResponse(
+        responseCode = "404",
+        description = "Offender does not exist",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+          ),
+        ],
+      ),
+    ],
+  )
+  fun createOffenderIdentifiers(
+    @Schema(description = "Prison number aka noms id / offender id display", example = "A1234BC")
+    @PathVariable
+    prisonNumber: String,
+    @RequestBody @Valid
+    request: CreateOffenderIdentifiersRequest,
+  ): CreateOffenderIdentifiersResponse = corePersonService.createOffenderIdentifiers(prisonNumber, request)
 
   @GetMapping("/{offenderId}/alias")
   @Operation(
@@ -1873,6 +1946,40 @@ data class OffenderEmailAddress(
   val lastUpdatedDateTime: LocalDateTime?,
   @Schema(description = "Username of person who last updated the record in NOMIS", required = true)
   val lastUpdatedByUsername: String?,
+)
+
+data class CreateOffenderIdentifiersRequest(
+  @Schema(description = "The identifiers to create")
+  @field:NotEmpty
+  @field:Valid
+  val identifiers: List<CreateOffenderIdentifierRequest>,
+)
+
+data class CreateOffenderIdentifierRequest(
+  @Schema(description = "The identifier type code", example = "PNC")
+  @field:Size(max = 12)
+  val type: String,
+  @Schema(description = "The identifier value, truncated to 20 characters if longer", example = "20/0071818T")
+  @field:NotBlank
+  val identifier: String,
+  @Schema(description = "The issued authority, truncated with a see DPS suffix if longer than 240 characters", example = "Met Police")
+  val issuedAuthority: String? = null,
+  @Schema(description = "The issued date")
+  val issuedDate: LocalDate? = null,
+  @Schema(description = "Verified")
+  val verified: Boolean = false,
+)
+
+data class CreateOffenderIdentifiersResponse(
+  @Schema(description = "The offender id the identifiers were created against", example = "1234567")
+  val offenderId: Long,
+  @Schema(description = "The created identifiers, in the same order as the request")
+  val identifiers: List<CreatedOffenderIdentifier>,
+)
+
+data class CreatedOffenderIdentifier(
+  @Schema(description = "Unique NOMIS sequence for this identifier for this offender id", example = "3")
+  val sequence: Long,
 )
 
 data class CreateOffenderEmailRequest(
