@@ -8,12 +8,14 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.helpers.toAudit
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderReleaseDetails
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderBookingRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderReleaseDetailsRepository
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.movements.MovementHelpers
 
 @Transactional(readOnly = true)
 @Service
 class ReleaseDetailsService(
   private val offenderBookingRepository: OffenderBookingRepository,
   private val releaseDetailsRepository: OffenderReleaseDetailsRepository,
+  private val movementHelpers: MovementHelpers,
 ) {
   fun getReleaseDetails(bookingId: Long): ReleaseDetailsResponse {
     if (!offenderBookingRepository.existsById(bookingId)) {
@@ -36,5 +38,6 @@ class ReleaseDetailsService(
     dtoApprovedDate = dtoApprovedDate,
     dtoMidTermDate = dtoMidTermDate,
     audit = toAudit(),
+    userActiveCaseloadId = movementHelpers.activeCaseloadId(modifyUserId ?: createUsername),
   )
 }
