@@ -3081,6 +3081,8 @@ data class CourtAppearanceRepairRequest(
   val courtEventCharges: List<CourtEventChargeRepairRequest>,
   val nextCourtId: String?,
   val comment: String?,
+  @Schema(description = "Sets the next event request flag. If not supplied, defaults to false on create and is left unchanged on update")
+  val nextEventRequestFlag: Boolean? = null,
 )
 
 @Schema(description = "Court Charge")
@@ -3200,6 +3202,8 @@ data class CourtAppearanceRequest(
   val futureAppearance: Boolean? = false,
   val forceClone: Boolean? = false,
   val forcePreventClone: Boolean? = false,
+  @Schema(description = "Sets the next event request flag. If not supplied, defaults to false on create and is left unchanged on update")
+  val nextEventRequestFlag: Boolean? = null,
 
   /* not currently provided by sentencing service:
   val orderRequestedFlag: Boolean?,

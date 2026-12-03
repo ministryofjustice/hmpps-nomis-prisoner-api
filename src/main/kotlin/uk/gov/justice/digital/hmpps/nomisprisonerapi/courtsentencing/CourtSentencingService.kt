@@ -270,6 +270,7 @@ class CourtSentencingService(
           outcomeReasonCode = appearanceRequest.outcomeReasonCode?.let { lookupOffenceResultCode(it) },
           nextEventDate = appearanceRequest.nextEventDateTime?.toLocalDate(),
           nextEventStartTime = appearanceRequest.nextEventDateTime,
+          nextEventRequestFlag = appearanceRequest.nextEventRequestFlag ?: false,
           directionCode = lookupDirectionType(DirectionType.OUT),
           commentText = appearanceRequest.comment?.truncateToUtf8Length(MAX_COURT_EVENT_COMMENT_LENGTH, includeSeeDpsSuffix = true),
         ).also { courtEvent ->
@@ -388,6 +389,7 @@ class CourtSentencingService(
         outcomeReasonCode = courtAppearanceRequest.outcomeReasonCode?.let { lookupOffenceResultCode(it) },
         nextEventDate = courtAppearanceRequest.nextEventDateTime?.toLocalDate(),
         nextEventStartTime = courtAppearanceRequest.nextEventDateTime,
+        nextEventRequestFlag = courtAppearanceRequest.nextEventRequestFlag ?: false,
         directionCode = lookupDirectionType(DirectionType.OUT),
         commentText = courtAppearanceRequest.comment?.truncateToUtf8Length(MAX_COURT_EVENT_COMMENT_LENGTH, includeSeeDpsSuffix = true),
       )
@@ -689,6 +691,7 @@ class CourtSentencingService(
           request.outcomeReasonCode?.let { lookupOffenceResultCode(it) }
         courtAppearance.nextEventDate = request.nextEventDateTime?.toLocalDate()
         courtAppearance.nextEventStartTime = request.nextEventDateTime
+        request.nextEventRequestFlag?.let { courtAppearance.nextEventRequestFlag = it }
         courtAppearance.commentText = request.comment?.truncateToUtf8Length(MAX_COURT_EVENT_COMMENT_LENGTH, includeSeeDpsSuffix = true)
 
         val offenderChargesRemoved =
@@ -1728,6 +1731,7 @@ class CourtSentencingService(
       ),
       court = court,
       outcomeReasonCode = lookupOffenceResultCode(RECALL_TO_PRISON),
+      nextEventRequestFlag = false,
       directionCode = lookupDirectionType(DirectionType.OUT),
     )
 
