@@ -6,21 +6,30 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.reactive.server.WebTestClient
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.integration.expectBodyResponse
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderBooking
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.StaffUserAccount
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit.SECONDS
 
 class ReleaseDetailsResourceIntTest : IntegrationTestBase() {
 
+  @Autowired
+  private lateinit var jdbcTemplate: JdbcTemplate
+
   private lateinit var booking: OffenderBooking
+  private var staffAccount: StaffUserAccount? = null
 
   @AfterEach
   fun tearDown() {
     repository.deleteOffenders()
+    staffAccount?.let { repository.deleteStaffByAccount(it) }
+    staffAccount = null
   }
 
   @Nested
@@ -108,6 +117,47 @@ class ReleaseDetailsResourceIntTest : IntegrationTestBase() {
         webTestClient.getReleaseDetailsOk(booking.bookingId)
           .apply { assertThat(verified).isFalse() }
       }
+
+      @Test
+      fun `should use the active caseload of the modify user`() {
+        nomisDataBuilder.build {
+          staff {
+            staffAccount = account(username = "RELMOD", activeCaseloadId = "LEI")
+          }
+          offender {
+            booking = booking { releaseDetails() }
+          }
+        }
+        setAuditUsers(booking, modifyUserId = "RELMOD")
+
+        webTestClient.getReleaseDetailsOk(booking.bookingId)
+          .apply { assertThat(userActiveCaseloadId).isEqualTo("LEI") }
+      }
+
+      @Test
+      fun `should fall back to the active caseload of the create user`() {
+        nomisDataBuilder.build {
+          offender {
+            booking = booking { releaseDetails() }
+          }
+        }
+
+        webTestClient.getReleaseDetailsOk(booking.bookingId)
+          .apply { assertThat(userActiveCaseloadId).isEqualTo("CADM_I") }
+      }
+
+      @Test
+      fun `should return no caseload when the audit user has no account`() {
+        nomisDataBuilder.build {
+          offender {
+            booking = booking { releaseDetails() }
+          }
+        }
+        setAuditUsers(booking, createUsername = "NO_ACCOUNT")
+
+        webTestClient.getReleaseDetailsOk(booking.bookingId)
+          .apply { assertThat(userActiveCaseloadId).isNull() }
+      }
     }
 
     @Nested
@@ -157,6 +207,15 @@ class ReleaseDetailsResourceIntTest : IntegrationTestBase() {
           .headers(setAuthorisation(roles = listOf("ROLE_INVALID")))
           .exchange()
           .expectStatus().isForbidden
+      }
+    }
+
+    private fun setAuditUsers(booking: OffenderBooking, createUsername: String? = null, modifyUserId: String? = null) {
+      createUsername?.let {
+        jdbcTemplate.update("update OFFENDER_RELEASE_DETAILS set CREATE_USER_ID = ? where OFFENDER_BOOK_ID = ?", it, booking.bookingId)
+      }
+      modifyUserId?.let {
+        jdbcTemplate.update("update OFFENDER_RELEASE_DETAILS set MODIFY_USER_ID = ? where OFFENDER_BOOK_ID = ?", it, booking.bookingId)
       }
     }
 
