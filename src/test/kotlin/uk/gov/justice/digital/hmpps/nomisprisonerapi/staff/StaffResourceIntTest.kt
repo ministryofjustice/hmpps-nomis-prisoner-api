@@ -189,7 +189,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
@@ -258,7 +258,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
@@ -288,7 +288,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
@@ -492,7 +492,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
@@ -580,7 +580,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
@@ -610,7 +610,7 @@ class StaffResourceIntTest : IntegrationTestBase() {
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
-        .expectBody<StaffDetails>()
+        .expectBody<StaffResponse>()
         .returnResult()
         .responseBody!!
 
