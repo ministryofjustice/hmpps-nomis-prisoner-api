@@ -112,7 +112,7 @@ class TransferMovementResourceIntTest(
 
       @Test
       fun `should return not found if booking doesn't exist`() {
-        webTestClient.getTransferMovementOut(offenderNo = offender.nomsId, bookingId = 9999, sequence = 1)
+        webTestClient.getTransferMovementOut(offenderNo = offender.nomsId, bookingId = 999999, sequence = 1)
           .expectStatus().isNotFound
       }
 

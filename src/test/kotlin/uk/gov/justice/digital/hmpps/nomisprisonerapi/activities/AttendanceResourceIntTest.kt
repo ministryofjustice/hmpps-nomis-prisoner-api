@@ -896,7 +896,7 @@ class AttendanceResourceIntTest : IntegrationTestBase() {
 
     @Test
     fun `should return not found for unknown booking`() {
-      webTestClient.delete().uri("/schedules/${courseSchedule.courseScheduleId}/booking/99999/attendance")
+      webTestClient.delete().uri("/schedules/${courseSchedule.courseScheduleId}/booking/999999/attendance")
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isNotFound

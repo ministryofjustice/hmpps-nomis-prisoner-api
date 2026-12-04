@@ -74,7 +74,7 @@ class BedAssignmentHistoryResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `booking not found`() {
-        webTestClient.get().uri("/prisoners/booking-id/9999/bed-assignments/1")
+        webTestClient.get().uri("/prisoners/booking-id/999999/bed-assignments/1")
           .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound

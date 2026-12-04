@@ -959,7 +959,7 @@ class PrisonersResourceIntTest : IntegrationTestBase() {
 
       @Test
       fun `will return 404 for a booking that  does not exist for prisoner`() {
-        webTestClient.get().uri("/prisoners/A1234TT/bookings/9999/previous")
+        webTestClient.get().uri("/prisoners/A1234TT/bookings/999999/previous")
           .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound

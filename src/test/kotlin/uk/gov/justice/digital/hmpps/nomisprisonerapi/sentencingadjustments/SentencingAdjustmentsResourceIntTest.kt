@@ -178,7 +178,7 @@ class SentencingAdjustmentsResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       internal fun `404 when booking id does not exist`() {
-        webTestClient.post().uri("/prisoners/booking-id/999/adjustments")
+        webTestClient.post().uri("/prisoners/booking-id/999999/adjustments")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .contentType(MediaType.APPLICATION_JSON)
           .body(BodyInserters.fromValue(createBasicKeyDateAdjustmentRequest()))
@@ -1078,7 +1078,7 @@ class SentencingAdjustmentsResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       internal fun `404 when booking id does not exist`() {
-        webTestClient.post().uri("/prisoners/booking-id/999/sentences/1/adjustments")
+        webTestClient.post().uri("/prisoners/booking-id/999999/sentences/1/adjustments")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .contentType(MediaType.APPLICATION_JSON)
           .body(BodyInserters.fromValue(createBasicSentenceAdjustmentRequest()))

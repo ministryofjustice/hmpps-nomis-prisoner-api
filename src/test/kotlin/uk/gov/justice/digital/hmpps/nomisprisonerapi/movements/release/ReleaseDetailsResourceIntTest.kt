@@ -164,7 +164,7 @@ class ReleaseDetailsResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `should return not found for unknown booking`() {
-        webTestClient.getReleaseDetails(bookingId = 99999)
+        webTestClient.getReleaseDetails(bookingId = 999999)
           .expectStatus().isNotFound
       }
 

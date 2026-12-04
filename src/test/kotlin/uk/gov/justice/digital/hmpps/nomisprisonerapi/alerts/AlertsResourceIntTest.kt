@@ -289,7 +289,7 @@ class AlertsResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `return 404 when prisoner's booking not found`() {
-        webTestClient.get().uri("/prisoners/booking-id/9999/alerts/$activeAlertSequence")
+        webTestClient.get().uri("/prisoners/booking-id/999999/alerts/$activeAlertSequence")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
@@ -991,7 +991,7 @@ class AlertsResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `return 404 when booking not found`() {
-        webTestClient.get().uri("/prisoners/booking-id/9999/alerts")
+        webTestClient.get().uri("/prisoners/booking-id/999999/alerts")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
@@ -1088,7 +1088,7 @@ class AlertsResourceIntTest : IntegrationTestBase() {
     inner class NoValidation {
       @Test
       fun `return 204 when prisoner's booking not found`() {
-        webTestClient.delete().uri("/prisoners/booking-id/9999/alerts/$activeAlertSequence")
+        webTestClient.delete().uri("/prisoners/booking-id/999999/alerts/$activeAlertSequence")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNoContent
