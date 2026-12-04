@@ -24,12 +24,12 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.StaffReposit
 class StaffService(
   private val staffRepository: StaffRepository,
 ) {
-  fun getStaffDetails(staffId: Long, dpsRolesOnly: Boolean): StaffDetails = staffRepository.findByIdOrNull(staffId)
-    ?.toStaffDetails(dpsRolesOnly)
+  fun getStaffDetails(staffId: Long, dpsRolesOnly: Boolean): StaffResponse = staffRepository.findByIdOrNull(staffId)
+    ?.toStaffResponse(dpsRolesOnly)
     ?: throw NotFoundException("Staff with id=$staffId does not exist")
 
-  fun getStaffDetails(username: String, dpsRolesOnly: Boolean): StaffDetails = staffRepository.findByAccountsUsername(username)
-    ?.toStaffDetails(dpsRolesOnly)
+  fun getStaffDetails(username: String, dpsRolesOnly: Boolean): StaffResponse = staffRepository.findByAccountsUsername(username)
+    ?.toStaffResponse(dpsRolesOnly)
     ?: throw NotFoundException("Staff with username=$username does not exist")
 
   fun findStaffIdRanges(pageSize: Int, active: Boolean): List<IdRange> = staffRepository.findEveryPageSizeStaffId(pageSize, if (active) 1 else 0)
@@ -52,7 +52,7 @@ class StaffService(
     StaffIdResponse(staffId = it.id)
   }
 
-  fun Staff.toStaffDetails(dpsRolesOnly: Boolean) = StaffDetails(
+  fun Staff.toStaffResponse(dpsRolesOnly: Boolean): StaffResponse = StaffResponse(
     id = id,
     firstName = firstName,
     lastName = lastName,
@@ -75,34 +75,34 @@ class StaffService(
     sourceCode = source.code,
     activeCaseloadId = activeCaseloadId,
     lastLoggedIn = lastLoggedIn,
-    caseloads = userCaseloads.sortedBy { it.id.caseloadId }.map { it.toResponse(dpsRolesOnly) },
+    caseloads = userCaseloads.sortedBy { it.id.caseloadId }.map { it.toStaffAccountCaseload(dpsRolesOnly) },
     audit = toAudit(),
-    adminCaseloads = adminCaseloads.sortedBy { it.id.caseloadId }.map { it.toResponse() },
-    memberCaseloads = memberCaseloads.sortedBy { it.id.caseloadId }.map { it.toResponse() },
+    adminCaseloads = adminCaseloads.sortedBy { it.id.caseloadId }.map { it.toAdminCaseload() },
+    memberCaseloads = memberCaseloads.sortedBy { it.id.caseloadId }.map { it.toMemberCaseload() },
   )
 
-  fun UserCaseload.toResponse(dpsRolesOnly: Boolean): CaseloadResponse = CaseloadResponse(
+  fun UserCaseload.toStaffAccountCaseload(dpsRolesOnly: Boolean): StaffAccountCaseload = StaffAccountCaseload(
     caseloadId = id.caseloadId,
     roles = if (!dpsRolesOnly || id.caseloadId == Caseload.DPS_CASELOAD) {
-      userCaseloadRoles.map { it.toResponse() }
+      userCaseloadRoles.map { it.toRole() }
     } else {
       emptyList()
     },
     audit = toAudit(),
   )
 
-  fun UserCaseloadRole.toResponse() = RoleResponse(
+  fun UserCaseloadRole.toRole(): Role = Role(
     code = role.code,
     name = role.name,
     audit = toAudit(),
   )
-  fun UserGroupCaseloadAdministrator.toResponse(): AdminCaseloadResponse = AdminCaseloadResponse(
+  fun UserGroupCaseloadAdministrator.toAdminCaseload(): AdminCaseload = AdminCaseload(
     caseloadId = id.caseloadId,
     active = active,
     expiryDate = expiryDate,
     audit = toAudit(),
   )
-  fun UserGroupMember.toResponse(): MemberCaseloadResponse = MemberCaseloadResponse(
+  fun UserGroupMember.toMemberCaseload(): MemberCaseload = MemberCaseload(
     caseloadId = id.caseloadId,
     active = active,
     startDate = startDate,

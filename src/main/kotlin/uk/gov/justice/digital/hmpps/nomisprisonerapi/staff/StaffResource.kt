@@ -140,7 +140,7 @@ class StaffResource(private val staffService: StaffService) {
     @RequestParam(name = "dpsRolesOnly")
     @Schema(description = "Only return dps roles for the staff", example = "true")
     dpsRolesOnly: Boolean = true,
-  ) = staffService.getStaffDetails(staffId, dpsRolesOnly)
+  ): StaffResponse = staffService.getStaffDetails(staffId, dpsRolesOnly)
 
   @GetMapping("/username/{username}")
   @Operation(
@@ -186,7 +186,7 @@ class StaffResource(private val staffService: StaffService) {
     @RequestParam(name = "dpsRolesOnly")
     @Schema(description = "Only return dps roles for the staff", example = "true")
     dpsRolesOnly: Boolean = true,
-  ) = staffService.getStaffDetails(username, dpsRolesOnly)
+  ): StaffResponse = staffService.getStaffDetails(username, dpsRolesOnly)
 
   @GetMapping("/pagedIds")
   @ResponseStatus(HttpStatus.OK)
@@ -275,7 +275,7 @@ class StaffResource(private val staffService: StaffService) {
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "Staff details")
-data class StaffDetails(
+data class StaffResponse(
   @Schema(description = "The unique staff id", example = "12345")
   val id: Long,
   @Schema(description = "List of email addresses for the staff user", example = "['fred@example.com','fred2.example.com']")
@@ -318,11 +318,11 @@ data class StaffAccount(
   @Schema(description = "The current active caseload on the account", example = "MDI")
   val activeCaseloadId: String? = null,
   @Schema(description = "Caseloads and roles associated with the user")
-  val caseloads: List<CaseloadResponse>,
+  val caseloads: List<StaffAccountCaseload>,
   @Schema(description = "Caseloads the user administers")
-  val adminCaseloads: List<AdminCaseloadResponse>,
+  val adminCaseloads: List<AdminCaseload>,
   @Schema(description = "Caseloads the user is a member of")
-  val memberCaseloads: List<MemberCaseloadResponse>,
+  val memberCaseloads: List<MemberCaseload>,
   @Schema(description = "Audit data associated with the account")
   val audit: NomisAudit,
 )
@@ -334,17 +334,17 @@ data class StaffIdsPage(
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class CaseloadResponse(
+data class StaffAccountCaseload(
   @Schema(description = "Caseload id", example = "MDI")
   val caseloadId: String,
   @Schema(description = "Roles associated with the user caseload")
-  val roles: List<RoleResponse>,
+  val roles: List<Role>,
   @Schema(description = "Audit data associated with the user caseload")
   val audit: NomisAudit,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class RoleResponse(
+data class Role(
   @Schema(description = "Role code", example = "ROLE_1")
   val code: String,
   @Schema(description = "Role Description", example = "Ability to access user details")
@@ -354,7 +354,7 @@ data class RoleResponse(
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class AdminCaseloadResponse(
+data class AdminCaseload(
   @Schema(description = "Caseload id", example = "MDI")
   val caseloadId: String,
   @Schema(description = "Whether the caseload is active", example = "true")
@@ -366,7 +366,7 @@ data class AdminCaseloadResponse(
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class MemberCaseloadResponse(
+data class MemberCaseload(
   @Schema(description = "Caseload id", example = "MDI")
   val caseloadId: String,
   @Schema(description = "Whether the caseload is active", example = "true")
