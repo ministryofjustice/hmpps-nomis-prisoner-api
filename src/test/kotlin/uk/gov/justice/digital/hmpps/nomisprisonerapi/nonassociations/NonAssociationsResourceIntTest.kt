@@ -1905,7 +1905,7 @@ class NonAssociationsResourceIntTest : IntegrationTestBase() {
 
     @Test
     fun `non-associations not found`() {
-      webTestClient.get().uri("/non-associations/booking/999")
+      webTestClient.get().uri("/non-associations/booking/999999")
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk

@@ -148,7 +148,7 @@ class CourtMovementResourceIntTest(
           }
         }
 
-        webTestClient.getCourtMovementOut(offenderNo = offender.nomsId, bookingId = 9999, sequence = 1)
+        webTestClient.getCourtMovementOut(offenderNo = offender.nomsId, bookingId = 999999, sequence = 1)
           .expectStatus().isNotFound
       }
 
@@ -364,7 +364,7 @@ class CourtMovementResourceIntTest(
           }
         }
 
-        webTestClient.getCourtMovementIn(offenderNo = offender.nomsId, bookingId = 9999, sequence = 1)
+        webTestClient.getCourtMovementIn(offenderNo = offender.nomsId, bookingId = 999999, sequence = 1)
           .expectStatus().isNotFound
       }
 

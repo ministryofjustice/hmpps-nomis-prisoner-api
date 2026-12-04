@@ -892,7 +892,7 @@ ${if (inCell) "" else """ "internalLocationId" : $MDI_ROOM_ID_2,"""}
 
     @Test
     fun `appointments not found`() {
-      webTestClient.get().uri("/appointments/booking/9999/location/8888/start/2023-01-02T10:00:00")
+      webTestClient.get().uri("/appointments/booking/999999/location/8888/start/2023-01-02T10:00:00")
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isOk
@@ -910,7 +910,7 @@ ${if (inCell) "" else """ "internalLocationId" : $MDI_ROOM_ID_2,"""}
 
     @Test
     fun `malformed location id returns bad request`() {
-      webTestClient.get().uri("/appointments/booking/9999/location/invalid/start/2023-01-01T10:00:00")
+      webTestClient.get().uri("/appointments/booking/999999/location/invalid/start/2023-01-01T10:00:00")
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isBadRequest
@@ -918,7 +918,7 @@ ${if (inCell) "" else """ "internalLocationId" : $MDI_ROOM_ID_2,"""}
 
     @Test
     fun `malformed start date returns bad request`() {
-      webTestClient.get().uri("/appointments/booking/9999/location/8888/start/2023-01-01T10:90")
+      webTestClient.get().uri("/appointments/booking/999999/location/8888/start/2023-01-01T10:90")
         .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
         .exchange()
         .expectStatus().isBadRequest
@@ -927,7 +927,7 @@ ${if (inCell) "" else """ "internalLocationId" : $MDI_ROOM_ID_2,"""}
     @Test
     fun `get appointments prevents access without appropriate role`() {
       assertThat(
-        webTestClient.get().uri("/appointments/booking/999/location/888/start/2023-01-01T10:00:00")
+        webTestClient.get().uri("/appointments/booking/999999/location/888/start/2023-01-01T10:00:00")
           .headers(setAuthorisation(roles = listOf("ROLE_BLA")))
           .exchange()
           .expectStatus().isForbidden,
@@ -937,7 +937,7 @@ ${if (inCell) "" else """ "internalLocationId" : $MDI_ROOM_ID_2,"""}
     @Test
     fun `get appointments prevents access without authorization`() {
       assertThat(
-        webTestClient.get().uri("/appointments/booking/999/location/888/start/2023-01-01T10:00:00")
+        webTestClient.get().uri("/appointments/booking/999999/location/888/start/2023-01-01T10:00:00")
           .exchange()
           .expectStatus().isUnauthorized,
       )

@@ -593,10 +593,10 @@ class OffenderTransferMovementsResourceIntTest(
     inner class Validation {
       @Test
       fun `should return not found for unknown booking id`() {
-        webTestClient.getBookingTransferMovements(99999)
+        webTestClient.getBookingTransferMovements(999999)
           .expectStatus().isNotFound
           .expectBody().jsonPath("userMessage").value<String> {
-            assertThat(it).contains("Offender booking 99999 not found")
+            assertThat(it).contains("Offender booking 999999 not found")
           }
       }
     }

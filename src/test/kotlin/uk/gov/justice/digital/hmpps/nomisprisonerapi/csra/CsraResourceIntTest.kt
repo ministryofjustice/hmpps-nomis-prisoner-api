@@ -383,14 +383,14 @@ class CsraResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `invalid booking`() {
-        webTestClient.put().uri("/prisoners/booking-id/9999/csra/1")
+        webTestClient.put().uri("/prisoners/booking-id/999999/csra/1")
           .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .contentType(MediaType.APPLICATION_JSON)
           .bodyValue(validFullCreateJsonRequest())
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
-          .jsonPath("userMessage").isEqualTo("Not Found: Booking with id 9999 not found")
+          .jsonPath("userMessage").isEqualTo("Not Found: Booking with id 999999 not found")
       }
 
       @Test
@@ -498,7 +498,7 @@ class CsraResourceIntTest : IntegrationTestBase() {
     inner class Security {
       @Test
       fun `access forbidden when no role`() {
-        webTestClient.get().uri("/prisoners/booking-id/999/csra/1")
+        webTestClient.get().uri("/prisoners/booking-id/999999/csra/1")
           .headers(setAuthorisation(roles = listOf()))
           .exchange()
           .expectStatus().isForbidden
@@ -506,7 +506,7 @@ class CsraResourceIntTest : IntegrationTestBase() {
 
       @Test
       fun `access forbidden with wrong role`() {
-        webTestClient.get().uri("/prisoners/booking-id/999/csra/1")
+        webTestClient.get().uri("/prisoners/booking-id/999999/csra/1")
           .headers(setAuthorisation(roles = listOf("BANANAS")))
           .exchange()
           .expectStatus().isForbidden
@@ -514,7 +514,7 @@ class CsraResourceIntTest : IntegrationTestBase() {
 
       @Test
       fun `access unauthorised with no auth token`() {
-        webTestClient.get().uri("/prisoners/booking-id/999/csra/1")
+        webTestClient.get().uri("/prisoners/booking-id/999999/csra/1")
           .exchange()
           .expectStatus().isUnauthorized
       }
@@ -524,13 +524,13 @@ class CsraResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `Invalid booking`() {
-        webTestClient.get().uri("/prisoners/booking-id/9999/csra/1")
+        webTestClient.get().uri("/prisoners/booking-id/999999/csra/1")
           .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
           .jsonPath("userMessage").value<String> {
-            assertThat(it).contains("Booking with id 9999 not found")
+            assertThat(it).contains("Booking with id 999999 not found")
           }
       }
 

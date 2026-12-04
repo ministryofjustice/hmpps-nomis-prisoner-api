@@ -1012,13 +1012,13 @@ class ProfilesDetailsIntTest : IntegrationTestBase() {
     inner class Exceptions {
       @Test
       fun `not found if booking does not exist`() {
-        webTestClient.get().uri("/profile-details/9999/sequence/1/type/IMM")
+        webTestClient.get().uri("/profile-details/999999/sequence/1/type/IMM")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
           .jsonPath("userMessage").value<String> {
-            assertThat(it).contains("Booking with id 9999 not found")
+            assertThat(it).contains("Booking with id 999999 not found")
           }
       }
 

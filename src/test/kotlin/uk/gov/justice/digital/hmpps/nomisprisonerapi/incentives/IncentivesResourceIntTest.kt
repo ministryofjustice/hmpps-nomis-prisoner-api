@@ -573,7 +573,7 @@ class IncentivesResourceIntTest : IntegrationTestBase() {
     inner class Validation {
       @Test
       fun `404 not found when bookingId not found`() {
-        webTestClient.post().uri("/prisoners/booking-id/999/incentives/reorder")
+        webTestClient.post().uri("/prisoners/booking-id/999999/incentives/reorder")
           .headers(setAuthorisation(roles = listOf("ROLE_NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
           .exchange()
           .expectStatus().isNotFound
