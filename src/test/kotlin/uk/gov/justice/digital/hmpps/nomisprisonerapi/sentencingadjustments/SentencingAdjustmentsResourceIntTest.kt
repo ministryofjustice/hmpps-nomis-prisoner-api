@@ -185,7 +185,7 @@ class SentencingAdjustmentsResourceIntTest : IntegrationTestBase() {
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
-          .jsonPath("developerMessage").isEqualTo("Booking 999 not found")
+          .jsonPath("developerMessage").isEqualTo("Booking 999999 not found")
       }
 
       @Test
@@ -1085,7 +1085,7 @@ class SentencingAdjustmentsResourceIntTest : IntegrationTestBase() {
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
-          .jsonPath("developerMessage").isEqualTo("Booking 999 not found")
+          .jsonPath("developerMessage").isEqualTo("Booking 999999 not found")
       }
 
       @Test

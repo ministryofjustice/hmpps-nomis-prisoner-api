@@ -390,7 +390,7 @@ class CsraResourceIntTest : IntegrationTestBase() {
           .exchange()
           .expectStatus().isNotFound
           .expectBody()
-          .jsonPath("userMessage").isEqualTo("Not Found: Booking with id 9999 not found")
+          .jsonPath("userMessage").isEqualTo("Not Found: Booking with id 999999 not found")
       }
 
       @Test
@@ -530,7 +530,7 @@ class CsraResourceIntTest : IntegrationTestBase() {
           .expectStatus().isNotFound
           .expectBody()
           .jsonPath("userMessage").value<String> {
-            assertThat(it).contains("Booking with id 9999 not found")
+            assertThat(it).contains("Booking with id 999999 not found")
           }
       }
 

@@ -80,7 +80,7 @@ class BedAssignmentHistoryResourceIntTest : IntegrationTestBase() {
           .expectStatus().isNotFound
           .expectBody()
           .jsonPath("userMessage").value<String> {
-            assertThat(it).contains("Booking with id 9999 not found")
+            assertThat(it).contains("Booking with id 999999 not found")
           }
       }
 
