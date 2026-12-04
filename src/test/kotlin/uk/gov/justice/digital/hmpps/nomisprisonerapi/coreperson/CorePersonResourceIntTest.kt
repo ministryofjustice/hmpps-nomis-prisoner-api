@@ -30,10 +30,12 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.helper.builders.OffenderAdd
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.Offender
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderBelief
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderIdentifierPK
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderInternetAddress
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderPhone
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.AddressPhoneRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderAddressRepository
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderIdentifierRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderInternetAddressRepository
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.repository.OffenderPhoneRepository
 import java.time.LocalDate
@@ -47,6 +49,7 @@ class CorePersonResourceIntTest(
   @Autowired private val offenderPhoneRepository: OffenderPhoneRepository,
   @Autowired private val offenderAddressRepository: OffenderAddressRepository,
   @Autowired private val addressPhoneRepository: AddressPhoneRepository,
+  @Autowired private val offenderIdentifierRepository: OffenderIdentifierRepository,
 ) : IntegrationTestBase() {
   fun deleteAll() {
     repository.deleteAllBeliefs()
@@ -2301,6 +2304,294 @@ class CorePersonResourceIntTest(
         assertThat(identifiers[1].type).isEqualTo(CodeDescription(code = "STAFF", description = "Staff Pass/ Identity Card"))
       }
     }
+  }
+
+  @DisplayName("POST /core-person/{prisonNumber}/identifiers")
+  @Nested
+  @TestInstance(PER_CLASS)
+  inner class CreateOffenderIdentifiers {
+    private lateinit var offenderWithoutBooking: Offender
+    private lateinit var offenderWithActiveAlias: Offender
+    private lateinit var activeAlias: Offender
+    private lateinit var offenderForTruncation: Offender
+
+    private val validRequest = CreateOffenderIdentifiersRequest(
+      identifiers = listOf(CreateOffenderIdentifierRequest(type = "PNC", identifier = "20/0071818T")),
+    )
+
+    @BeforeAll
+    fun setUp() {
+      nomisDataBuilder.build {
+        offenderForTruncation = offender(nomsId = "L5678MN", firstName = "JIM", lastName = "LONG")
+        offenderWithoutBooking = offender(nomsId = "H5678JK", firstName = "JANE", lastName = "NARK") {
+          identifier(type = "STAFF", identifier = "123")
+          identifier(type = "DL", identifier = "NARK991222")
+        }
+        offenderWithActiveAlias = offender(nomsId = "J5678KL", firstName = "JOHN", lastName = "BARK") {
+          identifier(type = "STAFF", identifier = "456")
+          booking(bookingSequence = 2) { release() }
+          activeAlias = alias {
+            booking(bookingSequence = 1) { }
+          }
+        }
+      }
+    }
+
+    @AfterAll
+    fun tearDown(): Unit = deleteAll()
+
+    @Nested
+    inner class Security {
+      @Test
+      fun `access forbidden when no role`() {
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf()))
+          .bodyValue(validRequest)
+          .exchange()
+          .expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access forbidden with wrong role`() {
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("BANANAS")))
+          .bodyValue(validRequest)
+          .exchange()
+          .expectStatus().isForbidden
+      }
+
+      @Test
+      fun `access unauthorised with no auth token`() {
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .bodyValue(validRequest)
+          .exchange()
+          .expectStatus().isUnauthorized
+      }
+    }
+
+    @Nested
+    inner class Validation {
+      @Test
+      fun `return 404 when offender does not exist`() {
+        webTestClient.post().uri("/core-person/A9999ZZ/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(validRequest)
+          .exchange()
+          .expectStatus().isNotFound
+      }
+
+      @Test
+      fun `return 400 when no identifiers supplied`() {
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(CreateOffenderIdentifiersRequest(identifiers = listOf()))
+          .exchange()
+          .expectStatus().isBadRequest
+      }
+
+      @Test
+      fun `return 400 when identifier type does not exist`() {
+        val existingCount = identifiersFor(offenderWithoutBooking.id).size
+
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(type = "PNC", identifier = "20/0071818T"),
+                CreateOffenderIdentifierRequest(type = "BANANAS", identifier = "123"),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isBadRequest
+          .expectBody()
+          .jsonPath("userMessage").value<String> { assertThat(it).contains("IdentifierType with code BANANAS does not exist") }
+
+        assertThat(identifiersFor(offenderWithoutBooking.id)).hasSize(existingCount)
+      }
+
+      @Test
+      fun `return 400 when the same identifier is repeated in the request`() {
+        val existingCount = identifiersFor(offenderWithoutBooking.id).size
+
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(type = "CRO", identifier = "999999/20A"),
+                CreateOffenderIdentifierRequest(type = "CRO", identifier = "999999/20A"),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isBadRequest
+          .expectBody()
+          .jsonPath("userMessage").value<String> { assertThat(it).contains("Identifier CRO 999999/20A is duplicated in the request") }
+
+        assertThat(identifiersFor(offenderWithoutBooking.id)).hasSize(existingCount)
+      }
+
+      @Test
+      fun `return 409 when the identifier already exists for the offender`() {
+        val existingCount = identifiersFor(offenderWithoutBooking.id).size
+
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(type = "CRO", identifier = "999998/20A"),
+                CreateOffenderIdentifierRequest(type = "STAFF", identifier = "123"),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isEqualTo(409)
+          .expectBody()
+          .jsonPath("userMessage").isEqualTo("Identifier STAFF 123 already exists for prisoner ${offenderWithoutBooking.nomsId}")
+
+        assertThat(identifiersFor(offenderWithoutBooking.id)).hasSize(existingCount)
+      }
+
+      @Test
+      fun `return 409 when the identifier already exists on another alias of the prisoner`() {
+        webTestClient.post().uri("/core-person/${offenderWithActiveAlias.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(CreateOffenderIdentifierRequest(type = "STAFF", identifier = "456")),
+            ),
+          )
+          .exchange()
+          .expectStatus().isEqualTo(409)
+          .expectBody()
+          .jsonPath("userMessage").isEqualTo("Identifier STAFF 456 already exists for prisoner ${offenderWithActiveAlias.nomsId}")
+
+        assertThat(identifiersFor(activeAlias.id).map { it.identifier }).doesNotContain("456")
+      }
+
+      @Test
+      fun `return 400 when identifiers are duplicated once truncated`() {
+        webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(type = "DL", identifier = "A".repeat(20) + "1"),
+                CreateOffenderIdentifierRequest(type = "DL", identifier = "A".repeat(20) + "2"),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isBadRequest
+          .expectBody()
+          .jsonPath("userMessage").value<String> { assertThat(it).contains("Identifier DL ${"A".repeat(20)} is duplicated in the request") }
+      }
+    }
+
+    @Nested
+    inner class HappyPath {
+      @Test
+      fun `will create all identifiers against the root offender when there is no booking`() {
+        val response = webTestClient.post().uri("/core-person/${offenderWithoutBooking.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(
+                  type = "PNC",
+                  identifier = "20/0071818T",
+                  issuedAuthority = "Met Police",
+                  issuedDate = LocalDate.parse("2020-01-01"),
+                  verified = true,
+                ),
+                CreateOffenderIdentifierRequest(type = "CRO", identifier = "123456/20A"),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isCreated
+          .expectBody<CreateOffenderIdentifiersResponse>()
+          .returnResult().responseBody!!
+
+        assertThat(response.offenderId).isEqualTo(offenderWithoutBooking.id)
+        assertThat(response.identifiers.map { it.sequence }).containsExactly(3L, 4L)
+
+        assertThat(identifiersFor(offenderWithoutBooking.id))
+          .extracting("sequence", "identifier", "type.code", "issuedAuthority", "issuedDate", "verified")
+          .containsExactly(
+            tuple(1L, "123", "STAFF", null, null, false),
+            tuple(2L, "NARK991222", "DL", null, null, false),
+            tuple(3L, "20/0071818T", "PNC", "Met Police", LocalDate.parse("2020-01-01"), true),
+            tuple(4L, "123456/20A", "CRO", null, null, false),
+          )
+      }
+
+      @Test
+      fun `will create identifiers against the alias linked to the latest booking`() {
+        val response = webTestClient.post().uri("/core-person/${offenderWithActiveAlias.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(CreateOffenderIdentifierRequest(type = "PNC", identifier = "21/0071818T")),
+            ),
+          )
+          .exchange()
+          .expectStatus().isCreated
+          .expectBody<CreateOffenderIdentifiersResponse>()
+          .returnResult().responseBody!!
+
+        assertThat(response.offenderId).isEqualTo(activeAlias.id)
+        assertThat(response.identifiers.map { it.sequence }).containsExactly(1L)
+
+        assertThat(identifiersFor(activeAlias.id))
+          .extracting("sequence", "identifier", "type.code")
+          .containsExactly(tuple(1L, "21/0071818T", "PNC"))
+        assertThat(identifiersFor(offenderWithActiveAlias.id))
+          .extracting("sequence", "identifier")
+          .containsExactly(tuple(1L, "456"))
+
+        nomisDataBuilder.runInTransaction {
+          val alias = repository.offenderRepository.findByIdOrNull(activeAlias.id)!!
+          val created = offenderIdentifierRepository.findByIdOrNull(OffenderIdentifierPK(alias, 1))!!
+          assertThat(created.rootOffenderId).isEqualTo(offenderWithActiveAlias.id)
+        }
+      }
+
+      @Test
+      fun `will truncate the identifier and issued authority when too long`() {
+        webTestClient.post().uri("/core-person/${offenderForTruncation.nomsId}/identifiers")
+          .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+          .bodyValue(
+            CreateOffenderIdentifiersRequest(
+              identifiers = listOf(
+                CreateOffenderIdentifierRequest(
+                  type = "DL",
+                  identifier = "1234567890".repeat(3),
+                  issuedAuthority = "A".repeat(300),
+                ),
+              ),
+            ),
+          )
+          .exchange()
+          .expectStatus().isCreated
+
+        with(identifiersFor(offenderForTruncation.id).single()) {
+          assertThat(identifier).isEqualTo("1234567890".repeat(2))
+          assertThat(issuedAuthority).hasSize(240).endsWith("... see DPS for full text")
+          assertThat(issuedAuthority).startsWith("A".repeat(214))
+        }
+      }
+    }
+
+    private fun identifiersFor(offenderId: Long): List<Identifier> = webTestClient.get().uri("/core-person/$offenderId/identifiers")
+      .headers(setAuthorisation(roles = listOf("NOMIS_PRISONER_API__SYNCHRONISATION__RW")))
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<List<Identifier>>()
+      .returnResult().responseBody!!
   }
 
   @DisplayName("GET /core-person/{offenderId}/alias")

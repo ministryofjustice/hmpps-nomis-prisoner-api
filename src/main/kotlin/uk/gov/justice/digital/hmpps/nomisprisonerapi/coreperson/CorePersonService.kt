@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.audit.Audit
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.config.trackEvent
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.data.BadDataException
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.data.ConflictException
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.data.NotFoundException
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.data.toCodeDescription
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.helpers.toAudit
@@ -20,6 +21,7 @@ import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.AddressUsageType
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.City
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.Country
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.County
+import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.IdentifierType
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.Offender
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderIdentifier
 import uk.gov.justice.digital.hmpps.nomisprisonerapi.jpa.OffenderIdentifierPK
@@ -54,6 +56,7 @@ class CorePersonService(
   private val offenderAddressRepository: OffenderAddressRepository,
   private val addressPhoneRepository: AddressPhoneRepository,
   private val phoneUsageRepository: ReferenceCodeRepository<PhoneUsage>,
+  private val identifierTypeRepository: ReferenceCodeRepository<IdentifierType>,
   private val addressUsageTypeRepository: ReferenceCodeRepository<AddressUsageType>,
   private val cityRepository: ReferenceCodeRepository<City>,
   private val countyRepository: ReferenceCodeRepository<County>,
@@ -386,6 +389,46 @@ class CorePersonService(
     .sortedBy { it.id.sequence }
     .map { it.toIdentifier() }
 
+  fun createOffenderIdentifiers(prisonNumber: String, request: CreateOffenderIdentifiersRequest): CreateOffenderIdentifiersResponse {
+    val offender = currentAliasAndRootOffender(prisonNumber).currentAlias
+    val types = request.identifiers.map { it.type }.distinct().associateWith { identifierTypeOf(it) }
+    val requests = request.identifiers.map {
+      it.copy(
+        identifier = it.identifier.truncateToUtf8Length(20),
+        issuedAuthority = it.issuedAuthority?.truncateToUtf8Length(240, includeSeeDpsSuffix = true),
+      )
+    }
+    checkForDuplicateIdentifiers(prisonNumber, offender.rootOffenderId!!, requests)
+    val firstSequence = offenderIdentifierRepository.getNextSequence(offender)
+    val identifiers = offenderIdentifierRepository.saveAllAndFlush(
+      requests.mapIndexed { index, it ->
+        OffenderIdentifier(
+          id = OffenderIdentifierPK(offender = offender, sequence = firstSequence + index),
+          identifierType = types.getValue(it.type),
+          identifier = it.identifier,
+          issuedAuthority = it.issuedAuthority,
+          issuedDate = it.issuedDate,
+          rootOffenderId = offender.rootOffenderId!!,
+          verified = it.verified,
+        )
+      },
+    )
+    return CreateOffenderIdentifiersResponse(
+      offenderId = offender.id,
+      identifiers = identifiers.map { CreatedOffenderIdentifier(sequence = it.id.sequence) },
+    )
+  }
+
+  private fun checkForDuplicateIdentifiers(prisonNumber: String, rootOffenderId: Long, requests: List<CreateOffenderIdentifierRequest>) {
+    requests.groupBy { it.type to it.identifier }.entries.firstOrNull { it.value.size > 1 }?.key?.let { (type, identifier) ->
+      throw BadDataException("Identifier $type $identifier is duplicated in the request")
+    }
+    val existing = offenderIdentifierRepository.findByRootOffenderId(rootOffenderId).map { it.identifierType.code to it.identifier }.toSet()
+    requests.firstOrNull { (it.type to it.identifier) in existing }?.let {
+      throw ConflictException("Identifier ${it.type} ${it.identifier} already exists for prisoner $prisonNumber")
+    }
+  }
+
   fun getAlias(offenderId: Long): CoreOffender {
     val offender = offenderOf(offenderId)
     val prisonNumber = offender.nomsId
@@ -510,6 +553,9 @@ class CorePersonService(
 
   private fun phoneTypeOf(code: String): PhoneUsage = phoneUsageRepository.findByIdOrNull(PhoneUsage.pk(code))
     ?: throw BadDataException("PhoneUsage with code $code does not exist")
+
+  private fun identifierTypeOf(code: String): IdentifierType = identifierTypeRepository.findByIdOrNull(IdentifierType.pk(code))
+    ?: throw BadDataException("IdentifierType with code $code does not exist")
 
   private fun addressUsageTypeOf(code: String): AddressUsageType = addressUsageTypeRepository.findByIdOrNull(AddressUsageType.pk(code))
     ?: throw BadDataException("Address usage with code $code does not exist")
